@@ -73,7 +73,8 @@ fun GameScreen() {
             while (isRunning) {
                 delay(16)
                 time = time + 1
-                if (time % 60 == 0) Log.d("BulletDodge", "게임 루프 실행 중 time=$time 총알 개수=${bullets.size}")
+                val interval = MathUtils.clamp(20 - time / 200, 6, 20) //시간이 지날수록 생성 주기 짧아지게 6보자 작아지면 6으로 20보다 커지면 20으로
+                if (time % 60 == 0) Log.d("BulletDodge", "게임 루프 실행 중 time=$time 간격=$interval 총알 개수=${bullets.size}")
 
                 val newBullets = mutableListOf<Bullet>() //list 생성
                 for (bullet in bullets) { //bullets에서 총알 가져오기
@@ -87,7 +88,7 @@ fun GameScreen() {
                         isRunning = false
                     }
                 }
-                if (time % 20 == 0) { //20번 마다 새 총알 만들기
+                if (time % interval == 0) {
                     newBullets.add(newBullet(playerX, playerY))
                 }
                 bullets = newBullets //새로쓰기
@@ -102,9 +103,9 @@ fun GameScreen() {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (isGameOver) {
-            Text("게임 오버!", fontSize = 24.sp)
+            Text("게임 오버! 점수: ${time / 60}", fontSize = 24.sp)
         } else {
-            Text("총알 피하기", fontSize = 24.sp)
+            Text("점수: ${time / 60}", fontSize = 24.sp)
         }
 
         GameBoard(playerX, playerY, bullets, onDrag = { moveX, moveY ->
