@@ -75,7 +75,7 @@ fun GameScreen(isStopped: Boolean) {
         if (isRunning) {
             Log.d("BulletDodge", "게임 루프 시작 time=$time")
             while (isRunning) {
-                delay(100)
+                delay(16)
                 time = time + 1
                 val interval = MathUtils.clamp(20 - time / 200, 6, 20) //시간이 지날수록 생성 주기 짧아지게 6보자 작아지면 6으로 20보다 커지면 20으로
                 if (time % 60 == 0) Log.d("BulletDodge", "게임 루프 실행 중 time=$time 간격=$interval 총알 개수=${bullets.size}")
