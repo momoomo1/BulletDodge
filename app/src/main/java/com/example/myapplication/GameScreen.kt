@@ -40,10 +40,10 @@ fun newBullet(playerX: Float, playerY: Float): Bullet {
     var y = Random.nextFloat() * BOARD_HEIGHT // 위와 동일
 
     val side = Random.nextInt(4)//총알이 튀어나올 위치 정하기
-    if (side == 0) y = 0f
-    if (side == 1) y = BOARD_HEIGHT
-    if (side == 2) x = 0f
-    if (side == 3) x = BOARD_WIDTH
+    if (side == 0) y = BULLET_RADIUS
+    if (side == 1) y = BOARD_HEIGHT - BULLET_RADIUS
+    if (side == 2) x = BULLET_RADIUS
+    if (side == 3) x = BOARD_WIDTH - BULLET_RADIUS
 
     val cx = (playerX - x) / 100 //총알이 한 번 움직일때 거리 (플레이어의 위치 - 총알의 위치) / 100
     val cy = (playerY - y) / 100
@@ -58,13 +58,17 @@ fun isHit(playerX: Float, playerY: Float, x: Float, y: Float): Boolean { //총�
 }
 
 @Composable
-fun GameScreen() {
+fun GameScreen(isStopped: Boolean) {
     var playerX by remember { mutableFloatStateOf(BOARD_WIDTH / 2) } //플레이어 위치 기억
     var playerY by remember { mutableFloatStateOf(BOARD_HEIGHT / 2) }
     var bullets by remember { mutableStateOf(listOf<Bullet>()) } //총알 기억
     var time by remember { mutableIntStateOf(0) } //코루틴안에서는 멈추면 0으로 초기화 됐었음
     var isRunning by remember { mutableStateOf(false) } //게임 실행 유무
     var isGameOver by remember { mutableStateOf(false) } // 총알 피격 유무
+
+    LaunchedEffect(isStopped) {
+        if (isStopped) isRunning = false
+    }
 
     //코루틴1.
     LaunchedEffect(isRunning) { //isRuning으로 시작 종료 할 수 있게
@@ -80,7 +84,7 @@ fun GameScreen() {
                 for (bullet in bullets) { //bullets에서 총알 가져오기
                     val x = bullet.x + bullet.cx //위치 계산
                     val y = bullet.y + bullet.cy
-                    if (x >= 0f && x <= BOARD_WIDTH && y >= 0f && y <= BOARD_HEIGHT) { //위치 저장
+                    if (x >= BULLET_RADIUS && x <= BOARD_WIDTH - BULLET_RADIUS && y >= BULLET_RADIUS && y <= BOARD_HEIGHT - BULLET_RADIUS) { //위치 저장
                         newBullets.add(Bullet(x, y, bullet.cx, bullet.cy))
                     }
                     if (isHit(playerX, playerY, x, y)) { //피격시 정지
