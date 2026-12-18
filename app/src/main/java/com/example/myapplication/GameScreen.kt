@@ -70,8 +70,8 @@ fun GameScreen(isStopped: Boolean) {
         if (isStopped) isRunning = false
     }
 
-    //코루틴1.
-    LaunchedEffect(isRunning) { //isRuning으로 시작 종료 할 수 있게
+    //코루틴
+    LaunchedEffect(Unit) { //isRuning으로 시작 종료 할 수 있게
         if (isRunning) {
             Log.d("BulletDodge", "게임 루프 시작 time=$time")
             while (isRunning) {
