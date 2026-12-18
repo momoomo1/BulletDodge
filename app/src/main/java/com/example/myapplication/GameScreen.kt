@@ -7,10 +7,13 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.math.MathUtils
 import kotlin.random.Random
 import kotlinx.coroutines.delay
@@ -35,15 +39,22 @@ fun newBullet(playerX: Float, playerY: Float): Bullet {
     var x = Random.nextFloat() * BOARD_WIDTH //0부터 width사이
     var y = Random.nextFloat() * BOARD_HEIGHT // 위와 동일
 
-    val side = Random.nextInt(4)//벽 위치
+    val side = Random.nextInt(4)//총알이 튀어나올 위치 정하기
     if (side == 0) y = 0f
     if (side == 1) y = BOARD_HEIGHT
     if (side == 2) x = 0f
     if (side == 3) x = BOARD_WIDTH
 
-    val cx = (playerX - x) / 100 //총알이 한 번 움직일때 거리
+    val cx = (playerX - x) / 100 //총알이 한 번 움직일때 거리 (플레이어의 위치 - 총알의 위치) / 100
     val cy = (playerY - y) / 100
     return Bullet(x, y, cx, cy)
+}
+
+fun isHit(playerX: Float, playerY: Float, x: Float, y: Float): Boolean { //총알 맞음 유무 체크
+    val dx = playerX - x //가로 거리
+    val dy = playerY - y // 세로 거리
+    val distance = PLAYER_RADIUS + BULLET_RADIUS //총알과 플레이어 기준 거리
+    return dx * dx + dy * dy < distance * distance //기준 거리보다 작으면 피격판정
 }
 
 @Composable
@@ -51,26 +62,38 @@ fun GameScreen() {
     var playerX by remember { mutableFloatStateOf(BOARD_WIDTH / 2) } //플레이어 위치 기억
     var playerY by remember { mutableFloatStateOf(BOARD_HEIGHT / 2) }
     var bullets by remember { mutableStateOf(listOf<Bullet>()) } //총알 기억
-    //코루틴1.
-    LaunchedEffect(Unit) {
-        var time = 0
-        while (true) { //무한 반복
-            delay(16)
-            time = time + 1
-            if (time % 60 == 0) Log.d("BulletDodge", "총알 개수=${bullets.size}")
+    var time by remember { mutableIntStateOf(0) } //코루틴안에서는 멈추면 0으로 초기화 됐었음
+    var isRunning by remember { mutableStateOf(false) } //게임 실행 유무
+    var isGameOver by remember { mutableStateOf(false) } // 총알 피격 유무
 
-            val newBullets = mutableListOf<Bullet>() //list 생성
-            for (bullet in bullets) { //bullets에서 총알 가져오기
-                val x = bullet.x + bullet.cx //위치 계산
-                val y = bullet.y + bullet.cy
-                if (x >= 0f && x <= BOARD_WIDTH && y >= 0f && y <= BOARD_HEIGHT) { //위치 저장
-                    newBullets.add(Bullet(x, y, bullet.cx, bullet.cy))
+    //코루틴1.
+    LaunchedEffect(isRunning) { //isRuning으로 시작 종료 할 수 있게
+        if (isRunning) {
+            Log.d("BulletDodge", "게임 루프 시작 time=$time")
+            while (isRunning) {
+                delay(16)
+                time = time + 1
+                if (time % 60 == 0) Log.d("BulletDodge", "게임 루프 실행 중 time=$time 총알 개수=${bullets.size}")
+
+                val newBullets = mutableListOf<Bullet>() //list 생성
+                for (bullet in bullets) { //bullets에서 총알 가져오기
+                    val x = bullet.x + bullet.cx //위치 계산
+                    val y = bullet.y + bullet.cy
+                    if (x >= 0f && x <= BOARD_WIDTH && y >= 0f && y <= BOARD_HEIGHT) { //위치 저장
+                        newBullets.add(Bullet(x, y, bullet.cx, bullet.cy))
+                    }
+                    if (isHit(playerX, playerY, x, y)) { //피격시 정지
+                        isGameOver = true
+                        isRunning = false
+                    }
                 }
+                if (time % 20 == 0) { //20번 마다 새 총알 만들기
+                    newBullets.add(newBullet(playerX, playerY))
+                }
+                bullets = newBullets //새로쓰기
             }
-            if (time % 20 == 0) { //20번 마다 새 총알 만들기
-                newBullets.add(newBullet(playerX, playerY))
-            }
-            bullets = newBullets //새로쓰기
+        } else { //멈췄을 때
+            Log.d("BulletDodge", "게임 루프 멈춤 time=$time gameOver=$isGameOver")
         }
     }
 
@@ -78,10 +101,39 @@ fun GameScreen() {
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (isGameOver) {
+            Text("게임 오버!", fontSize = 24.sp)
+        } else {
+            Text("총알 피하기", fontSize = 24.sp)
+        }
+
         GameBoard(playerX, playerY, bullets, onDrag = { moveX, moveY ->
-            playerX = MathUtils.clamp(playerX + moveX, PLAYER_RADIUS, BOARD_WIDTH - PLAYER_RADIUS)
-            playerY = MathUtils.clamp(playerY + moveY, PLAYER_RADIUS, BOARD_HEIGHT - PLAYER_RADIUS)
+            if (isRunning) {//게임 진행중일때만 움직임
+                playerX = MathUtils.clamp(playerX + moveX, PLAYER_RADIUS, BOARD_WIDTH - PLAYER_RADIUS)
+                playerY = MathUtils.clamp(playerY + moveY, PLAYER_RADIUS, BOARD_HEIGHT - PLAYER_RADIUS)
+            }
         })
+
+        Button(onClick = {
+            if (isGameOver) {//다시시작
+                playerX = BOARD_WIDTH / 2
+                playerY = BOARD_HEIGHT / 2
+                bullets = listOf()
+                time = 0
+                isGameOver = false
+            }
+            isRunning = !isRunning
+        }) {
+            if (isRunning) { //실행중일 때는 일시정지
+                Text("일시정지")
+            } else if (isGameOver) {
+                Text("다시 시작")
+            } else if (time > 0) { //게임이 한 번이라도 진행된 상태이고 게임오버가 아니면
+                Text("계속")
+            } else { //처음 화면
+                Text("시작")
+            }
+        }
     }
 }
 
@@ -98,12 +150,13 @@ fun GameBoard(playerX: Float, playerY: Float, bullets: List<Bullet>, onDrag: (Fl
                 }
             }
     ) {
+        //player 그리기
         drawCircle(
             color = Color.Cyan,
             radius = PLAYER_RADIUS.dp.toPx(),
             center = Offset(playerX.dp.toPx(), playerY.dp.toPx())
         )
-
+        //총알 그리기
         for (bullet in bullets) {
             drawCircle(
                 color = Color.Red,
